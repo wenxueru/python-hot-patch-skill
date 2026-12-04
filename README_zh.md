@@ -105,6 +105,7 @@ skill 会优先评估更安全的替代方案。只有满足安全边界时，�
 ├── assets/
 │   └── hero.svg
 ├── LICENSE
+├── NOTICE
 ├── README.md
 ├── README_zh.md
 ├── SKILL.md
@@ -125,4 +126,4 @@ skill 会优先评估更安全的替代方案。只有满足安全边界时，�
 
 ## 许可证
 
-本项目采用 [MIT 许可证](LICENSE)。
+[Apache License 2.0](LICENSE) · [版权署名](NOTICE)

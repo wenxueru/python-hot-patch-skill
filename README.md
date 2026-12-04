@@ -107,6 +107,7 @@ To increase a concurrency limit, perform the mutation on the event-loop thread. 
 ├── assets/
 │   └── hero.svg
 ├── LICENSE
+├── NOTICE
 ├── README.md
 ├── README_zh.md
 ├── SKILL.md
@@ -127,4 +128,4 @@ To increase a concurrency limit, perform the mutation on the event-loop thread. 
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+[Apache License 2.0](LICENSE) · [Copyright notice](NOTICE)

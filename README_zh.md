@@ -18,11 +18,7 @@
 
 一个面向 Codex 和 Claude Code 的通用 Agent Skill，用于指导智能体**安全地热修补正在运行的 CPython 进程**。它适用于无法轻易重启、需要保留昂贵内存状态，并且变更能够收敛为小范围 Python 对象或方法修改的场景。
 
-该 skill 采用 `gdb`、临时共享库和 `Py_AddPendingCall`：调试器只负责将回调加入待处理队列，真正的 Python 修改在解释器主线程到达安全点后执行。
-
-| 保留状态 | 安排执行 | 独立验证 | 持久化修复 |
-|:--|:--|:--|:--|
-| 保留昂贵的内存状态 | 通过 `Py_AddPendingCall` 安排 Python 工作 | 不依赖 marker，独立检查应用行为 | 同步修改源码或配置 |
+CPython 3.14 及以上版本在接口启用且获得授权时，使用官方的 [`sys.remote_exec`](https://docs.python.org/3.14/library/sys.html#sys.remote_exec)。旧版本使用 gdb 和 `Py_AddPendingCall`。
 
 ## 工作原理
 
@@ -31,11 +27,13 @@ flowchart LR
     A[检查 PID 与状态不变量] --> B{存在更安全的路径?}
     B -->|是| C[重启、控制 API、信号或调试端点]
     B -->|否| D[定义验收条件]
-    D --> E[构建 pending-call 桥接库]
-    E --> F[获得授权并短暂 attach]
-    F --> G[在主线程安全点执行]
-    G --> H[检查 marker 并独立验证]
-    H --> I[持久化源码或配置修复]
+    D --> E{哪条路径可用且获授权?}
+    E -->|3.14+ 且官方接口可用| F[sys.remote_exec]
+    E -->|旧版本且调试器可用| G[gdb 和 Py_AddPendingCall]
+    E -->|不可用或被拒绝| K[报告阻塞]
+    F --> H[在解释器安全点执行]
+    G --> H
+    H --> I[验证应用行为并持久化修复]
 ```
 
 ## 适用场景
@@ -56,12 +54,10 @@ flowchart LR
 > [!CAUTION]
 > 热修补是最后手段。只要重启或正式控制接口可用，就应优先使用更安全的方案。
 
-- 每次附加进程前必须获得明确授权。
-- 不得从任意暂停线程直接调用 `PyRun_SimpleString`，否则可能因线程未持有 GIL 而死锁或破坏解释器状态。
-- 补丁必须具备幂等保护，并记录包含旧值和新值的 marker。
-- `Py_AddPendingCall` 返回 `0` 只表示成功排队，不代表补丁已经执行。
-- 回调结果未知时只等待 marker 或进程退出，不得重复附加或再次入队。
-- marker 之外还必须独立验证应用行为、错误日志和资源使用情况。
+- 在实际提交补丁或附加调试器前，取得明确授权。
+- 核对预期旧状态，只应用一次，并记录旧值和新值。
+- 两种方式都是异步的。提交成功只说明已安排执行。等待 marker 或进程退出，结果未知时避免重复提交。
+- 根据应用行为、错误日志和资源使用情况独立验收。
 
 完整操作规范见 [`SKILL.md`](./SKILL.md)。
 
@@ -89,10 +85,8 @@ ln -s /path/to/python-hot-patch-skill ~/.claude/skills/python-hot-patch
 
 ```text
 检查 PID 12345 的 asyncio 并发限制是否可以从 8 安全提高到 12。
-使用 python-hot-patch skill，先制定验收标准并检查环境；实际 attach 前必须再次向我确认。
+使用 python-hot-patch skill，先制定验收标准并检查环境。实际提交补丁或附加调试器前，请再向我确认。
 ```
-
-skill 会优先评估更安全的替代方案。只有满足安全边界时，才会准备临时共享库和待执行补丁；实际 `gdb attach` 仍需要即时授权。
 
 ## `asyncio.Semaphore` 特别说明
 

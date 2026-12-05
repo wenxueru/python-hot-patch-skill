@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
   <title id="title">Python Hot Patch</title>
-  <desc id="desc">A live CPython process receives a guarded pending callback and continues running without restart.</desc>
+  <desc id="desc">A live CPython process runs a patch at an interpreter safe point, followed by independent verification.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#08111f"/>
@@ -45,7 +45,7 @@
 
       <rect x="308" width="232" height="58" rx="14" fill="#091827" stroke="#34d399" stroke-opacity="0.4"/>
       <path d="M334 20v18m-9-9h18" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
-      <text x="356" y="35" fill="#d1fae5">PENDING CALL</text>
+      <text x="356" y="35" fill="#d1fae5">SAFE POINT</text>
 
       <path d="M556 29h55" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
       <path d="m604 21 10 8-10 8" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -59,10 +59,10 @@
   <g transform="translate(324 287)" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="14" fill="#94a3b8">
     <text x="0" y="0">CPython</text>
     <circle cx="76" cy="-5" r="2" fill="#475569"/>
-    <text x="91" y="0">Py_AddPendingCall</text>
+    <text x="91" y="0">sys.remote_exec</text>
     <circle cx="240" cy="-5" r="2" fill="#475569"/>
-    <text x="255" y="0">gdb</text>
-    <circle cx="294" cy="-5" r="2" fill="#475569"/>
-    <text x="309" y="0">Codex + Claude Code</text>
+    <text x="255" y="0">gdb (pre-3.14)</text>
+    <circle cx="372" cy="-5" r="2" fill="#475569"/>
+    <text x="387" y="0">Codex + Claude Code</text>
   </g>
 </svg>

@@ -18,11 +18,7 @@
 
 An Agent Skill for Codex and Claude Code that guides **safe hot-patching of a live CPython process**. It is intended for situations where restarting would destroy valuable in-memory state and the required change can be reduced to a small mutation of existing Python objects or methods.
 
-The skill uses `gdb`, a temporary shared library, and `Py_AddPendingCall`. The debugger only queues a callback; the actual Python mutation runs later on the interpreter's main thread at a safe point.
-
-| Preserve | Schedule | Verify | Persist |
-|:--|:--|:--|:--|
-| Keep expensive in-memory state alive | Queue Python work with `Py_AddPendingCall` | Check behavior independently of the marker | Apply the equivalent source or configuration fix |
+For CPython 3.14 and later, use [`sys.remote_exec`](https://docs.python.org/3.14/library/sys.html#sys.remote_exec) when enabled and authorized. Earlier versions use the gdb and `Py_AddPendingCall` path.
 
 ## How it works
 
@@ -31,11 +27,13 @@ flowchart LR
     A[Inspect PID and invariants] --> B{Safer path available?}
     B -->|Yes| C[Restart, API, signal, or debug endpoint]
     B -->|No| D[Define acceptance checks]
-    D --> E[Build pending-call bridge]
-    E --> F[Authorize and attach briefly]
-    F --> G[Run on main thread at a safe point]
-    G --> H[Marker and independent verification]
-    H --> I[Persist source or configuration fix]
+    D --> E{Which path is available and authorized?}
+    E -->|3.14+ with official support| F[sys.remote_exec]
+    E -->|Earlier with debugger support| G[gdb and Py_AddPendingCall]
+    E -->|Unavailable or denied| K[Report blocker]
+    F --> H[Run at an interpreter safe point]
+    G --> H
+    H --> I[Verify behavior and persist the fix]
 ```
 
 ## When to use it
@@ -56,12 +54,10 @@ Prefer a restart, supported control API, signal handler, or existing debug endpo
 > [!CAUTION]
 > Hot-patching is a last-resort operational technique. Prefer a restart or supported control surface whenever one is available.
 
-- Obtain explicit authorization immediately before every process attachment.
-- Never call `PyRun_SimpleString` directly from an arbitrary stopped thread. That thread may not hold the GIL, which can deadlock or corrupt the interpreter.
-- Make the patch idempotent and write a marker containing the old and new values.
-- A zero return value from `Py_AddPendingCall` means only that the callback was queued; it does not mean the patch ran.
-- While the callback outcome is unknown, wait for the marker or process exit. Do not attach again or enqueue a duplicate callback.
-- Independently verify application behavior, errors, and resource usage instead of relying on the marker alone.
+- Obtain explicit authorization immediately before attaching or submitting a patch.
+- Check the expected old state, apply once, and record the old and new values.
+- Both paths are asynchronous. A successful submission only confirms scheduling. Wait for the marker or process exit without resubmitting while the outcome is unknown.
+- Confirm the outcome independently through application behavior, errors, and resource usage.
 
 See [`SKILL.md`](./SKILL.md) for the complete operational guidance.
 
@@ -90,11 +86,9 @@ After refreshing the session, either agent can select the skill automatically fr
 ```text
 Determine whether PID 12345's asyncio concurrency limit can be safely increased
 from 8 to 12. Use the python-hot-patch skill, define acceptance checks, and
-inspect the environment first. Ask for my authorization again immediately before
-attaching.
+inspect the environment first. Ask for my authorization immediately before
+submitting the patch or attaching a debugger.
 ```
-
-The skill evaluates safer alternatives first. It prepares a temporary shared library and pending callback only when the request stays within the safety boundary. The actual `gdb attach` still requires just-in-time authorization.
 
 ## `asyncio.Semaphore` changes
 

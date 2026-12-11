@@ -1,123 +1,63 @@
-# Python Hot Patch Skill
+# Python Hot Patch
 
 <p align="center">
-  <img src="./assets/hero.svg" width="100%" alt="Python Hot Patch——保留在线状态，在安全点执行补丁，并进行独立验证">
+  <img src="./assets/hero.svg" width="100%" alt="Python Hot Patch 标志">
 </p>
 
 <p align="center">
-  <img alt="Agent Skill" src="https://img.shields.io/badge/Agent%20Skill-portable-0ea5e9?style=flat-square">
   <img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-111827?style=flat-square">
   <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-compatible-d97706?style=flat-square">
   <img alt="CPython" src="https://img.shields.io/badge/CPython-live%20patch-3776ab?style=flat-square">
-  <img alt="Safety" src="https://img.shields.io/badge/safety-explicit%20authorization-10b981?style=flat-square">
 </p>
 
 <p align="center">
   <a href="./README.md">English</a> · <a href="./README_zh.md">简体中文</a>
 </p>
 
-一个面向 Codex 和 Claude Code 的通用 Agent Skill，用于指导智能体**安全地热修补正在运行的 CPython 进程**。它适用于无法轻易重启、需要保留昂贵内存状态，并且变更能够收敛为小范围 Python 对象或方法修改的场景。
-
-CPython 3.14 及以上版本在接口启用且获得授权时，使用官方的 [`sys.remote_exec`](https://docs.python.org/3.14/library/sys.html#sys.remote_exec)。旧版本使用 gdb 和 `Py_AddPendingCall`。
-
-## 工作原理
-
-```mermaid
-flowchart LR
-    A[检查 PID 与状态不变量] --> B{存在更安全的路径?}
-    B -->|是| C[重启、控制 API、信号或调试端点]
-    B -->|否| D[定义验收条件]
-    D --> E{哪条路径可用且获授权?}
-    E -->|3.14+ 且官方接口可用| F[sys.remote_exec]
-    E -->|旧版本且调试器可用| G[gdb 和 Py_AddPendingCall]
-    E -->|不可用或被拒绝| K[报告阻塞]
-    F --> H[在解释器安全点执行]
-    G --> H
-    H --> I[验证应用行为并持久化修复]
-```
-
-## 适用场景
-
-- 重启会丢失代价高昂的内存状态。
-- 修改目标明确，且可以表达为现有 Python 对象或方法的小范围变更。
-- 可以在操作前定义并独立验证进程存活、语义状态、吞吐量或并发度等验收条件。
-- 热修补完成后，能够同步修改磁盘上的源码或配置，避免下次重启回退。
-
-以下情况应优先重启，或使用正式控制接口、信号处理器和已有调试端点：
-
-- 修改解释器内部、对象布局或原生扩展状态。
-- 修改模型结构、优化器状态或跨线程不变量。
-- 无法唯一识别目标对象、确认旧状态或可靠验证结果。
-
-## 核心安全约束
-
-> [!CAUTION]
-> 热修补是最后手段。只要重启或正式控制接口可用，就应优先使用更安全的方案。
-
-- 在实际提交补丁或附加调试器前，取得明确授权。
-- 核对预期旧状态，只应用一次，并记录旧值和新值。
-- 两种方式都是异步的。提交成功只说明已安排执行。等待 marker 或进程退出，结果未知时避免重复提交。
-- 根据应用行为、错误日志和资源使用情况独立验收。
-
-完整操作规范见 [`SKILL.md`](./SKILL.md)。
-
-## 兼容性
-
-核心 `SKILL.md` 使用 Codex 与 Claude Code 共同支持的可移植 Agent Skills 格式。平台专属的界面元数据单独放在 `agents/` 中，不影响核心工作流。
+这是一个给 Codex 和 Claude Code 用的 Python 热修补技能。比如，正在跑的任务需要提高并发上限，但一重启，排队中的任务就没了。如果只需改动现有的 Python 对象或方法，就可以先看看能否在进程里直接改。
 
 ## 安装
 
-克隆仓库后，将它链接到一个或两个个人 skill 目录：
+先克隆仓库，再把下面的 `/path/to/python-hot-patch-skill` 换成仓库在本机的完整路径。按你用的工具选一组命令即可。
 
 ```bash
-# Codex
+git clone https://github.com/wenxueru/python-hot-patch-skill.git
+```
+
+**Codex**
+
+```bash
 mkdir -p ~/.agents/skills
-ln -s /path/to/python-hot-patch-skill ~/.agents/skills/python-hot-patch
+ln -s "/path/to/python-hot-patch-skill" ~/.agents/skills/python-hot-patch
+```
 
-# Claude Code
+在 Codex 对话里输入 `$python-hot-patch`。
+
+**Claude Code**
+
+```bash
 mkdir -p ~/.claude/skills
-ln -s /path/to/python-hot-patch-skill ~/.claude/skills/python-hot-patch
+ln -s "/path/to/python-hot-patch-skill" ~/.claude/skills/python-hot-patch
 ```
 
-刷新会话后，两个智能体都可以根据任务描述自动匹配该 skill。Codex 中使用 `$python-hot-patch` 显式调用，Claude Code 中使用 `/python-hot-patch` 显式调用。
+在 Claude Code 里输入 `/python-hot-patch`。
 
-## 使用示例
+## 可以这样问
 
-```text
-检查 PID 12345 的 asyncio 并发限制是否可以从 8 安全提高到 12。
-使用 python-hot-patch skill，先制定验收标准并检查环境。实际提交补丁或附加调试器前，请再向我确认。
-```
+> 用 python-hot-patch 帮我看看，能不能把 PID 12345 的 asyncio 并发上限从 8 提到 12。先检查进程，再告诉我怎么判断改动生效。要连接调试器或提交补丁时，先问我一声。
 
-## `asyncio.Semaphore` 特别说明
+## 补丁怎么生效
 
-提高并发上限时，应在事件循环线程中对原有 semaphore 调用恰好 `new - old` 次 `release()`，同时更新其所属的限制字段。不要替换 semaphore 对象，因为已有 waiters 仍绑定在原对象上。
+1. **先看能不能用常规办法。** 核对 PID、CPython 版本和当前值。能用应用自带的控制接口就用它。如果当前状态可以丢掉，也可以重启。
+2. **确认后只提交一次。** 先定好验收办法，实际连接调试器或提交补丁前再征得同意。CPython 3.14 起提供 [`sys.remote_exec`](https://docs.python.org/3.14/library/sys.html#sys.remote_exec)，启用后才能用。更早的版本需要环境允许的调试手段。
+3. **等执行完，再看应用表现。** 补丁执行后会留下完成标记。结果没确定前别再提交。确认应用正常、改动确实生效后，把修复补到源码或配置里，下次重启也能用。
 
-## 仓库结构
+具体操作见 [`SKILL.md`](./SKILL.md)，其中有[用信号量调整并发上限的例子](./SKILL.md#async-semaphore-changes)。
 
-```text
-.
-├── assets/
-│   └── hero.svg
-├── LICENSE
-├── NOTICE
-├── README.md
-├── README_zh.md
-├── SKILL.md
-└── agents/
-    └── openai.yaml
-```
+## 维护
 
-- `SKILL.md`：Codex 和 Claude Code 加载的可移植工作流与安全边界。
-- `agents/openai.yaml`：Codex 使用的可选界面元数据。
-- `assets/hero.svg`：README 使用的仓库内置插图。
-
-## 维护原则
-
-- 保持 skill 聚焦于小范围、可验证的 CPython 在线修改。
-- 新增规则应来源于真实风险或已观察到的失败，不堆积泛化限制。
-- 修改后运行 Codex `skill-creator` 提供的 `quick_validate.py` 校验 `SKILL.md`。
-- 不在仓库中保存进程转储、生产凭证、临时共享库或带有敏感状态的 marker。
+修改 `SKILL.md` 后，用 Codex 的 `skill-creator` 提供的 `quick_validate.py` 检查格式。进程转储、凭证、临时动态库和含敏感数据的完成标记都别提交到 Git。
 
 ## 许可证
 
-[Apache License 2.0](LICENSE) · [版权署名](NOTICE)
+[Apache License 2.0](LICENSE) · [版权声明](NOTICE)
